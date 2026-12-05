@@ -121,7 +121,12 @@ export function createRetitler(deps: RetitlerDeps): Retitler {
     const modelName = agentProviderOf(model);
     const shown = { model: modelName, messages: window.messages.length };
 
-    const prompt = buildTitlePrompt({ messages: window.messages, currentTitle: snapshot.title });
+    // A person pressing Rename now asks for a new title, so the model is not shown the current one:
+    // shown it, a model can answer "this still fits", which changes nothing. That is exactly what
+    // happened with a title Paseo derived from the first prompt — the button looked like a no-op.
+    // Automatic runs keep the current title, because there the "still fits" answer is what stops
+    // the same title churning every interval.
+    const prompt = buildTitlePrompt({ messages: window.messages, currentTitle: automatic ? snapshot.title : null });
     if (cancelled()) return { status: "skipped", previous, ...shown, reason: "The rename was cancelled." };
     const reply = await runModel(paseo, model, prompt, { signal: request.signal, scratchRoot: deps.scratchRoot, accept: isUsableTitle });
     const title = sanitizeTitle(reply);

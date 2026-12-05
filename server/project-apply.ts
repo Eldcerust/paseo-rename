@@ -139,7 +139,8 @@ export async function applyProjectTitle(
     agentId: input.agentId,
     chatTitle: input.chatTitle,
     evidence,
-    currentTitle: beforeTitle,
+    // Same rule as the chat: a manual run writes a fresh name, so the model is not offered the old one.
+    currentTitle: input.source === "manual" ? null : beforeTitle,
     model: deps.model,
     signal: input.signal,
     scratchRoot: deps.scratchRoot,

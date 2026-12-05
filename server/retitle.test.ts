@@ -248,6 +248,23 @@ describe("retitle", () => {
     expect(w.calls.firstPromptReads).toBe(1);
   });
 
+  it("never shows a manual run the current title, so the button always writes a new one", async () => {
+    const w = world({ title: provisionalTitle(FIRST_PROMPT) });
+    await w.retitler.retitle(w.daemon, { agentId: AGENT, source: "manual" });
+    const [chatPrompt, projectPrompt] = w.calls.models.map((call) => call.prompt);
+    expect(chatPrompt).toBeTruthy();
+    expect(chatPrompt).not.toContain("currently titled");
+    if (projectPrompt) expect(projectPrompt).not.toContain("currently named");
+  });
+
+  it("still shows an automatic run the current title, which is what stops it churning", async () => {
+    const w = world();
+    await w.store.update(AGENT, (memory) => ({ ...memory, title: "Earlier title from this plugin", turns: 4 }));
+    w.state.chat = "Earlier title from this plugin";
+    await w.retitler.retitle(w.daemon, { agentId: AGENT, source: "auto" });
+    expect(w.calls.models[0]?.prompt).toContain("currently titled");
+  });
+
   it("on its own, renames a chat whose title it wrote earlier without reading the first prompt", async () => {
     const w = world({ title: "Earlier title from this plugin" });
     await w.store.update(AGENT, (memory) => ({ ...memory, title: "Earlier title from this plugin", turns: 4 }));
