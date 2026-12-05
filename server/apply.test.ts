@@ -80,4 +80,11 @@ describe("applyChatTitle", () => {
     const { deps } = fake({ refreshFails: true });
     expect(await applyChatTitle(deps, input())).toEqual({ status: "failed", detail: "daemon unreachable" });
   });
+
+  it("names the write when the command rejects with no message, instead of printing undefined", async () => {
+    const { deps } = fake();
+    const detail = async () => { throw undefined; };
+    expect(await applyChatTitle({ ...deps, setChatTitle: detail }, input())).toEqual({ status: "failed", detail: "The chat title write did not report a reason." });
+    expect(await applyChatTitle({ ...deps, setChatTitle: async () => { throw { code: "ENOENT" }; } }, input())).toEqual({ status: "failed", detail: "The chat title write did not report a reason." });
+  });
 });

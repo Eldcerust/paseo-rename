@@ -3,6 +3,7 @@ import { SettingsAction, SettingsCard, SettingsRow, SettingsSection, SettingsSwi
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
+import { failureText } from "../shared/failure";
 import { chatTitleSettings, modelDefaults, WINDOW_MIN, WINDOW_MAX, CHARS_MIN, CHARS_MAX, EVERY_TURNS_MIN, EVERY_TURNS_MAX, type ChatTitleValues } from "../shared/settings";
 import { titleJobStatus, titleModels, titleOverview, titleProviders, titleTest } from "../shared/rpc";
 import { commandStore, describeResult } from "./commands";
@@ -12,7 +13,7 @@ import { ProviderPicker } from "./provider-picker";
 import { boundedInteger, settingsWithModel } from "./settings-values";
 import { observeJob } from "./jobs";
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+const errorText = (error: unknown, fallback: string) => failureText(error, fallback);
 
 function NumberRow({ label, hint, value, min, max, disabled, color, onSave }: {
   label: string; hint: string; value: number; min: number; max: number; disabled: boolean; color: string; onSave(value: number): Promise<boolean>;
@@ -115,10 +116,10 @@ function TitleControls({ theme, layout, host, agentId }: PluginSurfaceProps & { 
     <SettingsSection title="Title model"><SettingsCard>
       <SettingsRow label="Saved model" hint={modelLabel} />
       <SettingsAction label="Use built-in model preference" hint="Tries available preferred models, not an arbitrary catalog entry." actionLabel="Reset model" disabled={disabled || !values.model.provider} onPress={() => void save({ ...values, model: { ...modelDefaults } })} />
-      {providers.isPending ? <SettingsRow label="Loading providers…" /> : providers.isError ? <SettingsAction label="Could not load providers" hint={errorText(providers.error)} actionLabel="Retry" onPress={() => void providers.refetch()} /> : <ProviderPicker providers={providers.data.providers} value={provider} disabled={disabled} onSelect={setBrowsing} />}
-      {provider ? models.isPending ? <SettingsRow label="Loading models…" /> : models.isError ? <SettingsAction label="Could not load models" hint={errorText(models.error)} actionLabel="Retry" onPress={() => void models.refetch()} /> : <ModelPicker key={provider} all={models.data?.models ?? []} value={values.model.provider === provider ? values.model.model : ""} disabled={disabled || selectedProvider?.available !== true} onSelect={(model) => void save(settingsWithModel(values, provider, model))} /> : <SettingsRow label="Choose an agent provider to browse its models" hint="Browsing does not change the saved choice. Select a model to save the provider and model together." />}
+      {providers.isPending ? <SettingsRow label="Loading providers…" /> : providers.isError ? <SettingsAction label="Could not load providers" hint={errorText(providers.error, "The host did not list its providers.")} actionLabel="Retry" onPress={() => void providers.refetch()} /> : <ProviderPicker providers={providers.data.providers} value={provider} disabled={disabled} onSelect={setBrowsing} />}
+      {provider ? models.isPending ? <SettingsRow label="Loading models…" /> : models.isError ? <SettingsAction label="Could not load models" hint={errorText(models.error, "The host did not list this provider's models.")} actionLabel="Retry" onPress={() => void models.refetch()} /> : <ModelPicker key={provider} all={models.data?.models ?? []} value={values.model.provider === provider ? values.model.model : ""} disabled={disabled || selectedProvider?.available !== true} onSelect={(model) => void save(settingsWithModel(values, provider, model))} /> : <SettingsRow label="Choose an agent provider to browse its models" hint="Browsing does not change the saved choice. Select a model to save the provider and model together." />}
       <SettingsAction label="Test saved model" hint="One helper run with a fixed sample conversation; does not rename any chat." actionLabel={sample.isPending ? "Testing…" : "Generate sample title"} disabled={disabled} onPress={beginSample} />
-      {sample.isError ? <SettingsRow label="Model test failed" error={errorText(sample.error)} /> : null}
+      {sample.isError ? <SettingsRow label="Model test failed" error={errorText(sample.error, "The model test did not finish.")} /> : null}
       {sample.data ? <SettingsRow label={sample.data.title} hint={`${sample.data.model} · ${(sample.data.ms / 1000).toFixed(1)} s`} /> : null}
     </SettingsCard></SettingsSection>
     <SettingsSection title="Recent conversation"><SettingsCard>
@@ -137,7 +138,7 @@ function TitleControls({ theme, layout, host, agentId }: PluginSurfaceProps & { 
     {settings.saveError ? <SettingsCard><SettingsRow label="Settings were not saved" error={settings.saveError} hint="Another client may have changed these settings. Reload before retrying your change." /><SettingsAction label="Load current settings" actionLabel="Reload" onPress={() => void settings.reload()} disabled={disabled} /></SettingsCard> : null}
     <SettingsSection title="Recent outcomes"><SettingsCard>
       <SettingsAction label={overview.data?.busy.length ? `${overview.data.busy.length} rename(s) running` : "Latest title changes on this host"} actionLabel="Refresh" onPress={() => void overview.refetch()} disabled={overview.isFetching} />
-      {overview.isError ? <SettingsRow label="Could not load outcomes" error={errorText(overview.error)} /> : overview.isPending ? <SettingsRow label="Loading outcomes…" /> : recent.length === 0 ? <SettingsRow label="No outcomes yet" hint="Use /retitle in a chat or wait for a completed turn." /> : recent.map((result, index) => <SettingsRow key={`${result.agentId}-${result.at}-${index}`} label={describeResult(result)} hint={`${result.agentId} · ${new Date(result.at).toLocaleString()}${result.model ? ` · ${result.model}` : ""}${result.messages ? ` · ${result.messages} messages` : ""}`} />)}
+      {overview.isError ? <SettingsRow label="Could not load outcomes" error={errorText(overview.error, "The host did not list recent outcomes.")} /> : overview.isPending ? <SettingsRow label="Loading outcomes…" /> : recent.length === 0 ? <SettingsRow label="No outcomes yet" hint="Use /retitle in a chat or wait for a completed turn." /> : recent.map((result, index) => <SettingsRow key={`${result.agentId}-${result.at}-${index}`} label={describeResult(result)} hint={`${result.agentId} · ${new Date(result.at).toLocaleString()}${result.model ? ` · ${result.model}` : ""}${result.messages ? ` · ${result.messages} messages` : ""}`} />)}
     </SettingsCard></SettingsSection>
     <SettingsSection title="Privacy and cost"><SettingsCard><SettingsRow label="Recent message text goes to the chosen model" hint="The current title is sent too. A shared-project summary sends the other live chats' titles or first requests. Message text can contain sensitive information. Your provider's account, routing and data policies apply." /><SettingsRow label="Each rename attempt is one or two helper runs" hint="A project with several live chats adds one summary run after the chat title. Model tests also use one run. Your provider may charge or consume subscription quota, even if the title is unchanged. A larger window, shorter interval or larger project can cost more. Helpers use an empty scratch folder, request text-only replies, deny tool permissions, and are archived with their workspace after each run." /><SettingsRow label="Stored per host" hint="Settings and recent outcomes stay on this daemon. Outcomes include titles, model IDs and chat IDs, not copies of message text. Disabling automatic renaming stops new automatic attempts; manual actions remain available." /></SettingsCard></SettingsSection>
   </View></HostLookProvider>;

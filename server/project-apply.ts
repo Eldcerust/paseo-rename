@@ -1,4 +1,5 @@
 import type { ChatTitleValues } from "../shared/settings";
+import { failureText } from "../shared/failure";
 import type { RetitleSource, TargetOutcome } from "../shared/types";
 import type { ResolvedModel } from "./catalog";
 import { readCensus, type CensusAgent, type CensusSource } from "./census";
@@ -63,7 +64,7 @@ export interface ProjectApplyResult {
   chats: number;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) => failureText(error, "The workspace write did not report a reason.");
 const failed = (detail: string): TargetOutcome => ({ status: "failed", detail });
 const skipped = (detail: string): TargetOutcome => ({ status: "skipped", detail });
 const titleOf = (workspace: { title?: string | null; name?: string | null } | null) => {
@@ -138,7 +139,8 @@ export async function applyProjectTitle(
     agentId: input.agentId,
     chatTitle: input.chatTitle,
     evidence,
-    currentTitle: beforeTitle,
+    // Same rule as the chat: a manual run writes a fresh name, so the model is not offered the old one.
+    currentTitle: input.source === "manual" ? null : beforeTitle,
     model: deps.model,
     signal: input.signal,
     scratchRoot: deps.scratchRoot,
