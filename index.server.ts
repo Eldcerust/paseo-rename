@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { chatTitleSettings } from "./shared/settings";
-import { retitleChat, setTitleChatAuto, titleChatAuto, titleJobStatus, titleModels, titleOverview, titleProviders, titleTest } from "./shared/rpc";
+import { chatTitleTrace, retitleChat, setTitleChatAuto, titleChatAuto, titleJobStatus, titleModels, titleOverview, titleProviders, titleTest } from "./shared/rpc";
 import { createAuto } from "./server/auto";
 import { createRetitler } from "./server/retitle";
 import { createStateStore, statePath } from "./server/state";
@@ -41,6 +41,10 @@ export default function contribute(server: PluginServerContext) {
   };
   server.handle(titleChatAuto, ({ agentId }) => admit(() => chatAuto(agentId)));
   server.handle(setTitleChatAuto, ({ agentId, enabled }) => admit(async () => { await settings(); await state.setChatAuto(agentId, enabled); return chatAuto(agentId); }));
+  server.handle(chatTitleTrace, ({ lines }) => {
+    for (const line of lines) console.error(line);
+    return { ok: true };
+  });
   server.handle(titleJobStatus, ({ jobId }) => admit(async () => jobs.status(jobId)));
   const unhook = server.addHook("agent.turn.after", (event, { paseo }) => disposed ? Promise.resolve() : admit(() => auto.onTurnEnded(event, paseo)));
   // RPC registrations belong to the plugin session; Paseo removes them after this cleanup.

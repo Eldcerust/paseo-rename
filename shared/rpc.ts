@@ -72,3 +72,13 @@ export const setTitleChatAuto = defineRpc({
   input: z.object({ agentId: chatId, enabled: z.boolean() }),
   output: chatAutoSchema,
 });
+
+/**
+ * Client trace lines, forwarded to the host so one click can be read from the plugin's own log.
+ * The host writes them only when CHAT_TITLE_TRACE is set on the daemon, so a normal run stays quiet.
+ */
+export const chatTitleTrace = defineRpc({
+  name: "chat-title.trace",
+  input: z.object({ lines: z.array(z.string().max(600)).max(500) }),
+  output: z.object({ ok: z.boolean() }),
+});

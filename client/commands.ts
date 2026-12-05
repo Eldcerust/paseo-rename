@@ -1,6 +1,7 @@
 import type { PluginAgentCommandContext, PluginClientContext } from "@getpaseo/plugin/client";
 import { retitleChat, titleJobStatus } from "../shared/rpc";
 import { failureText } from "../shared/failure";
+import { trace, why } from "../shared/trace";
 import type { RetitleResult } from "../shared/types";
 import { observeJob } from "./jobs";
 
@@ -59,6 +60,7 @@ export function createRenameActions(client: PluginClientContext) {
     try {
       const job = await observeJob<"retitle">(() => rpc(retitleChat, { agentId: id, force: true }), (input) => rpc(titleJobStatus, input), { signal: lifetime.signal, kind: "retitle", agentId: id });
       outcome = job.result;
+      trace("rename", "job ended", { state: job.state, error: "error" in job ? job.error : undefined, result: job.result?.status });
       if (job.state === "failed") throw new Error(job.result ? `${describeResult(job.result)} ${job.error}` : job.error);
       const result = job.result;
       if (!disposed) store.set({ agentId: id, pending: false, message: describeResult(result), result, at: Date.now() });
@@ -66,6 +68,7 @@ export function createRenameActions(client: PluginClientContext) {
         throw new Error(describeResult(result));
       }
     } catch (error) {
+      trace("rename", "caught", why(error));
       // A rejection is the only thing that reaches a caller's toast, so it must carry a real sentence:
       // a value with no message would be printed there as "undefined".
       const message = failureText(error, "The rename could not start.");

@@ -28,7 +28,7 @@ function setup(ready = true) {
 
 describe("server entry", () => {
   it("registers the shared settings and every RPC", async () => {
-    const w = setup(); expect(w.handlers.size).toBe(8); expect(await f.settings!()).toEqual(settingsFallback);
+    const w = setup(); expect(w.handlers.size).toBe(9); expect(await f.settings!()).toEqual(settingsFallback);
     const paseo = {}; f.retitle.mockResolvedValue(result); f.test.mockResolvedValue(sampleResult);
     const rename = await w.handlers.get(retitleChat.name)!({ agentId: "chat", force: true }, { paseo });
     expect(rename).toMatchObject({ kind: "retitle", agentId: "chat", jobId: expect.any(String) });
