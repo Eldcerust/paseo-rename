@@ -1,4 +1,5 @@
 ﻿import type { ChatTitleValues } from "../shared/settings";
+import { failureText } from "../shared/failure";
 import { isAutoTitle, isUsableTitle, sanitizeTitle } from "../shared/title";
 import type { RetitleResult, RetitleSource, TargetOutcome, WindowMessage } from "../shared/types";
 import { applyChatTitle, type SetChatTitle } from "./apply";
@@ -72,7 +73,7 @@ export const SAMPLE_CHAT: WindowMessage[] = [
   { role: "user", text: "Nice. Now add a plugin that renames chats from their last messages, with a provider I can choose." },
 ];
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) => failureText(error, "The rename did not report a reason.");
 const described = (outcome: TargetOutcome) => outcome.detail;
 
 export function createRetitler(deps: RetitlerDeps): Retitler {

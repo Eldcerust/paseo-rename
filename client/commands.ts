@@ -1,5 +1,6 @@
 import type { PluginAgentCommandContext, PluginClientContext } from "@getpaseo/plugin/client";
 import { retitleChat, titleJobStatus } from "../shared/rpc";
+import { failureText } from "../shared/failure";
 import type { RetitleResult } from "../shared/types";
 import { observeJob } from "./jobs";
 
@@ -65,8 +66,12 @@ export function createRenameActions(client: PluginClientContext) {
         throw new Error(describeResult(result));
       }
     } catch (error) {
-      if (!disposed) store.set({ agentId: id, pending: false, message: error instanceof Error ? error.message : String(error), failed: true, result: outcome, at: Date.now() });
-      throw error;
+      // A rejection is the only thing that reaches a caller's toast, so it must carry a real sentence:
+      // a value with no message would be printed there as "undefined".
+      const message = failureText(error, "The rename could not start.");
+      const failure = error instanceof Error && error.message.trim() === message ? error : new Error(message);
+      if (!disposed) store.set({ agentId: id, pending: false, message: failure.message, failed: true, result: outcome, at: Date.now() });
+      throw failure;
     } finally {
       pending.delete(id);
     }

@@ -1,3 +1,4 @@
+import { failureText } from "../shared/failure";
 import { jobAckSchema, type JobAck, type JobSnapshot, type JobStatus } from "../shared/jobs";
 
 export const JOB_WAIT_MS = 35 * 60_000; // Twenty serialized 90-second helpers plus cleanup margin.
@@ -16,7 +17,7 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const abort = () => { clearTimeout(timer); signal.removeEventListener("abort", abort); reject(signal.reason); };
+    const abort = () => { clearTimeout(timer); signal.removeEventListener("abort", abort); reject(signal.reason ?? new Error(observationStopped)); };
     const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, ms);
     if (signal.aborted) abort();
     else signal.addEventListener("abort", abort, { once: true });
@@ -27,7 +28,7 @@ async function remote<T>(promise: Promise<T>, signal: AbortSignal, recovery: str
   try { return await abortable(promise, signal); }
   catch (error) {
     if (signal.aborted) throw error;
-    throw new Error(`${error instanceof Error ? error.message : String(error)}. The title job may still finish on the host; ${recovery}`);
+    throw new Error(`${failureText(error, "The title job did not answer")}. The title job may still finish on the host; ${recovery}`);
   }
 }
 

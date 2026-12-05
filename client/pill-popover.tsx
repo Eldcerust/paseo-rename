@@ -4,6 +4,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { failureText } from "../shared/failure";
 import { setTitleChatAuto, titleChatAuto } from "../shared/rpc";
 import { autoQueryKey, describeAutoRow, type AutoRow } from "./chat-auto";
 import { commandStore, TITLES_SETTINGS, type CommandState, type RenameActions } from "./commands";
@@ -78,7 +79,9 @@ function SwitchLabel({ row, colors }: { row: AutoRow; colors: Colors }) {
   </View>;
 }
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+/** The host's answer as a sentence. A rejection with no message names the read or the write instead. */
+const readError = (error: unknown) => failureText(error, "The host did not answer for this chat's setting.");
+const writeError = (error: unknown) => failureText(error, "The host did not save this chat's setting.");
 
 /** The popover Pill hub shows under Tools, or the standalone Auto rename pill when no hub merges it. */
 export function createTitlePopover(client: PluginClientContext, actions: RenameActions, agentId: string, titles: TitleStore) {
@@ -95,11 +98,11 @@ export function createTitlePopover(client: PluginClientContext, actions: RenameA
     const queries = useQueryClient();
     const read = useQuery({ queryKey: key, queryFn: () => client.rpc(titleChatAuto, { agentId }), retry: false, staleTime: 0 });
     const write = useMutation({ mutationKey: ["chat-title", "chat-auto-write", agentId], mutationFn: (enabled: boolean) => client.rpc(setTitleChatAuto, { agentId, enabled }), onSuccess: (saved) => { queries.setQueryData(key, saved); } });
-    const auto = describeAutoRow({ data: read.data, loading: read.isPending, loadError: read.isError ? errorText(read.error) : undefined, saving: write.isPending, savingValue: write.variables, saveError: write.isError ? errorText(write.error) : undefined });
+    const auto = describeAutoRow({ data: read.data, loading: read.isPending, loadError: read.isError ? readError(read.error) : undefined, saving: write.isPending, savingValue: write.variables, saveError: write.isError ? writeError(write.error) : undefined });
     const busy = Boolean(current?.pending || rename.isPending);
     const c = theme.colors;
     // A failure raised before a run starts (a duplicate request, a plugin shutting down) never reaches the store.
-    const failure: CommandState | undefined = rename.isError ? { agentId, pending: false, failed: true, message: rename.error?.message ?? "Could not start the rename." } : undefined;
+    const failure: CommandState | undefined = rename.isError ? { agentId, pending: false, failed: true, message: failureText(rename.error, "Could not start the rename.") } : undefined;
     const status = describePillStatus(busy ? { agentId, pending: true, message: "" } : current ?? failure, Date.now(), read.data);
     return <View style={{ gap: 10, padding: layout.compact ? 8 : 4 }}>
       <TitleCard title={title} status={status} colors={c} compact={layout.compact} />

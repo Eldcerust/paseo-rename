@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { jobAckSchema, jobSnapshotSchema, sampleResultSchema, type JobAck, type JobSnapshot, type JobStatus, type SampleResult } from "../shared/jobs";
+import { failureText } from "../shared/failure";
 import { retitleResultSchema, type RetitleResult } from "../shared/types";
 
 export const JOB_RETENTION_MS = 15 * 60_000;
 export const MAX_JOBS = 100;
 export const MAX_PENDING_JOBS = 20;
 const cancelled = "The plugin stopped before this title job completed. Check Recent outcomes before retrying.";
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+const message = (error: unknown) => failureText(error, "The title job failed.");
 type Run = (signal: AbortSignal) => Promise<RetitleResult | SampleResult>;
 interface OwnedJob { snapshot: JobSnapshot; run?: Run; settle(): void }
 
@@ -51,7 +52,7 @@ export function createJobs({ now = Date.now, id = randomUUID, maxJobs = MAX_JOBS
         complete(record, lifetime.signal.aborted ? { state: "failed", error: cancelled } : { state: "succeeded", result });
       }
     } catch (error) {
-      complete(record, { state: "failed", error: lifetime.signal.aborted ? cancelled : message(error) || "The title job failed." });
+      complete(record, { state: "failed", error: lifetime.signal.aborted ? cancelled : message(error) });
     } finally {
       running = false;
       void pump();
