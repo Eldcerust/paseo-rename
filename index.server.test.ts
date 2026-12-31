@@ -18,6 +18,7 @@ function setup(ready = true) {
   let hook: any;
   const unhook = vi.fn();
   const server = {
+    paseo: { scope: "background" },
     registerSettings: vi.fn(() => ({ read: async () => ready ? { status: "ready", values: settingsFallback } : { status: "invalid", error: "bad document" } })),
     handle: (contract: { name: string }, handler: any) => { handlers.set(contract.name, handler); },
     addHook: vi.fn((name, handler) => { hook = handler; return unhook; }),
@@ -28,18 +29,18 @@ function setup(ready = true) {
 
 describe("server entry", () => {
   it("registers the shared settings and every RPC", async () => {
-    const w = setup(); expect(w.handlers.size).toBe(8); expect(await f.settings!()).toEqual(settingsFallback);
+    const w = setup(); expect(w.handlers.size).toBe(9); expect(await f.settings!()).toEqual(settingsFallback);
     const paseo = {}; f.retitle.mockResolvedValue(result); f.test.mockResolvedValue(sampleResult);
     const rename = await w.handlers.get(retitleChat.name)!({ agentId: "chat", force: true }, { paseo });
     expect(rename).toMatchObject({ kind: "retitle", agentId: "chat", jobId: expect.any(String) });
-    expect(f.retitle).toHaveBeenCalledWith(paseo, { agentId: "chat", force: true, source: "manual", signal: expect.any(AbortSignal) });
+    expect(f.retitle).toHaveBeenCalledWith(w.server.paseo, { agentId: "chat", force: true, source: "manual", signal: expect.any(AbortSignal) });
     f.providers.mockResolvedValue(["a"]); f.models.mockResolvedValue(["m"]);
     expect(await w.handlers.get(titleProviders.name)!({}, { paseo })).toEqual({ providers: ["a"] });
     expect(await w.handlers.get(titleModels.name)!({ provider: "p" }, { paseo })).toEqual({ models: ["m"] }); expect(f.models).toHaveBeenCalledWith("p");
     await w.handlers.get(titleOverview.name)!({}, { paseo }); expect(f.overview).toHaveBeenCalledWith(paseo);
     const sample = await w.handlers.get(titleTest.name)!({}, { paseo }); await tick();
     expect(sample).toMatchObject({ kind: "sample", jobId: expect.any(String) }); expect(sample.jobId).not.toBe(rename.jobId);
-    expect(f.test).toHaveBeenCalledWith(paseo, { signal: expect.any(AbortSignal) });
+    expect(f.test).toHaveBeenCalledWith(w.server.paseo, { signal: expect.any(AbortSignal) });
     expect(await w.handlers.get(titleJobStatus.name)!({ jobId: rename.jobId }, {})).toMatchObject({ found: true, job: { ...rename, state: "succeeded", result } });
     expect(await w.handlers.get(titleJobStatus.name)!({ jobId: sample.jobId }, {})).toMatchObject({ found: true, job: { ...sample, state: "succeeded", result: sampleResult } });
     await w.cleanup();
@@ -47,7 +48,7 @@ describe("server entry", () => {
   it("wires the modern completed-turn hook and releases it on teardown", async () => {
     const w = setup(); const event = { outcome: { kind: "completed" } }; const paseo = {};
     expect(w.server.addHook).toHaveBeenCalledWith("agent.turn.after", expect.any(Function));
-    await w.hook(event, { paseo }); expect(f.onTurnEnded).toHaveBeenCalledWith(event, paseo);
+    await w.hook(event, { paseo }); expect(f.onTurnEnded).toHaveBeenCalledWith(event, w.server.paseo);
     await w.cleanup!(); expect(w.unhook).toHaveBeenCalledTimes(1); expect(f.stop).toHaveBeenCalledTimes(1); expect(f.idle).toHaveBeenCalledTimes(1);
   });
   it("reads a chat switch together with the host master switch and interval", async () => {

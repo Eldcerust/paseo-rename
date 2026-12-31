@@ -6,12 +6,12 @@ import React, { type ComponentType } from "react";
 const BUS_KEY = "__paseoPillHub";
 const BUS_VERSION = 1;
 type HubContent = ComponentType<PluginButtonContentProps>;
-interface ToolInfo { toolId: string; title: string; label: string; glyph?: string }
-interface HubEntry extends ToolInfo { agentId: string; workspaceId: string; icon: PluginButtonIcon; Content: HubContent; visible?: boolean; disabled?: boolean }
+interface ToolInfo { toolId: string; title: string; label: string; glyph?: string | undefined }
+interface HubEntry extends ToolInfo { agentId: string; workspaceId: string; icon: PluginButtonIcon; Content: HubContent; visible?: boolean | undefined; disabled?: boolean | undefined }
 type HubEntryPatch = Partial<Pick<HubEntry, "title" | "label" | "icon" | "Content" | "visible" | "disabled" | "glyph">>;
 interface HubAttachment { update(patch: HubEntryPatch): void; remove(): void }
 interface HubApi { merges(toolId: string): boolean; attach(entry: HubEntry): HubAttachment }
-interface Bus { version: number; hub?: HubApi; tools: Map<string, ToolInfo>; listeners: Set<() => void> }
+interface Bus { version: number; hub?: HubApi | undefined; tools: Map<string, ToolInfo>; listeners: Set<() => void> }
 
 function getBus(): Bus {
   const shared: unknown = React;

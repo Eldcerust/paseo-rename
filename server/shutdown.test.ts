@@ -67,6 +67,7 @@ function setup() {
   let hook!: (event: TurnEvent, context: { paseo: RetitleDaemon }) => Promise<void>;
   const unhook = vi.fn();
   const server = {
+    paseo: daemon,
     registerSettings: () => ({ read: async () => ({ status: "ready", values: settingsFallback }) }),
     handle: (contract: { name: string }, handler: any) => { handlers.set(contract.name, handler); },
     addHook: (_name: string, handler: typeof hook) => { hook = handler; return unhook; },

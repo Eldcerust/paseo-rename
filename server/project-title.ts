@@ -1,4 +1,5 @@
 import { isUsableTitle, sanitizeTitle } from "../shared/title";
+import { failureText } from "../shared/failure";
 import type { ResolvedModel } from "./catalog";
 import type { ProjectEvidence } from "./evidence";
 import { buildProjectPrompt } from "./prompt";
@@ -75,7 +76,7 @@ export function createProjectTitles() {
           accept: isUsableTitle,
         });
       } catch (error) {
-        return { from: "summary", error: error instanceof Error ? error.message : String(error) };
+        return { from: "summary", error: failureText(error, "The title summary did not finish.") };
       }
       const title = sanitizeTitle(reply);
       if (!title) {
