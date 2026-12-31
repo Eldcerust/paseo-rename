@@ -258,6 +258,51 @@ describe("automatic renaming switch in the popover", () => {
   });
 });
 
+describe("failure text in the Auto rename popover", () => {
+  const PLACEHOLDER = /\bundefined\b|\bnull\b|\[object Object\]/i;
+  const rendered = (patch: () => void) => { const h = setup(); patch(); return textOf(h.tree()); };
+  const readFailingWith = (error: unknown) => rendered(() => { fake.query = { data: undefined, isPending: false, isError: true, error: error as Error }; });
+
+  it.each([[undefined], [null], [0], [false], [{}], [[]], [new Error("")], [new Error("undefined")], [new Error("null")], [new Error("[object Object]")]])(
+    "names the read instead of printing a placeholder when the rejection is %s",
+    (error) => {
+      const text = readFailingWith(error);
+      expect(text).toContain("Couldn't read this chat's setting");
+      expect(text).toContain("The host did not answer for this chat's setting.");
+      expect(text).not.toMatch(PLACEHOLDER);
+    },
+  );
+
+  it("shows the cause the host sent when the rejection is not an Error", () => {
+    expect(readFailingWith({ code: "handler_error", error: "Request failed: access denied" })).toContain("Request failed: access denied");
+    expect(readFailingWith("Socket closed")).toContain("Socket closed");
+  });
+
+  it("names the field of a reply that does not match the contract, instead of printing its JSON", () => {
+    const text = readFailingWith({ issues: [{ path: ["everyTurns"], message: "Invalid input: expected number, received undefined" }] });
+    expect(text).toContain("The host sent a reply this plugin could not read (everyTurns).");
+    expect(text).not.toMatch(PLACEHOLDER);
+  });
+
+  it("names the save when a switch write carries no message, and keeps the saved value", () => {
+    const view = rendered(() => { fake.write = { isPending: false, isError: true, error: undefined as unknown as Error, variables: undefined }; });
+    expect(view).toContain("The host did not save this chat's setting.");
+    expect(view).not.toMatch(PLACEHOLDER);
+  });
+
+  it("names the start of a rename that fails without a message", () => {
+    const view = rendered(() => { fake.rename = { isPending: false, isError: true, error: undefined as unknown as Error }; });
+    expect(view).toContain("Couldn't rename");
+    expect(view).toContain("Could not start the rename.");
+    expect(view).not.toMatch(PLACEHOLDER);
+  });
+
+  it("leaves a real message exactly as the host wrote it", () => {
+    expect(readFailingWith(new Error("Host offline"))).toContain("Host offline");
+    expect(rendered(() => { fake.write = { isPending: false, isError: true, error: new Error("Disk full"), variables: undefined }; })).toContain("Disk full");
+  });
+});
+
 describe("pill style helpers", () => {
   it("builds a tint the way the app does: the color plus a two-digit alpha", () => {
     expect(tint("#6cb17b", 0x29 / 255, "x")).toBe("#6cb17b29"); expect(tint("#3e704a", 0x1f / 255, "x")).toBe("#3e704a1f"); expect(tint("#abc", 1, "x")).toBe("#aabbccff");

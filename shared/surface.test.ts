@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { modelsFor, providersOf } from "../client/model-pick";
 import { boundedInteger, settingsWithModel } from "../client/settings-values";
 import { createCatalog, agentProviderOf, type CatalogSource } from "../server/catalog";
-import { retitleChat, setTitleChatAuto, titleChatAuto, titleJobStatus, titleModels, titleOverview, titleProviders, titleTest } from "./rpc";
+import { chatTitleTrace, retitleChat, setTitleChatAuto, titleChatAuto, titleJobStatus, titleModels, titleOverview, titleProviders, titleTest } from "./rpc";
 import { chatTitleSettings } from "./settings";
 
 const prefixed = [{ id: "openai/title-small", label: "Title Small" }, { id: "anthropic/title-fast", label: "Title Fast" }];
@@ -66,6 +66,7 @@ describe("joined client/settings/server surfaces", () => {
     const chat = { agentId: "a", enabled: true, allowed: true, everyTurns: 4 };
     roundtrip(titleChatAuto.input, { agentId: "a" }); roundtrip(titleChatAuto.output, chat);
     roundtrip(setTitleChatAuto.input, { agentId: "a", enabled: false }); roundtrip(setTitleChatAuto.output, { ...chat, enabled: false, allowed: false });
+    roundtrip(chatTitleTrace.input, { lines: ["[chat-title:trace] fn · start client/pill-popover.tsx#TitlePopover"] }); roundtrip(chatTitleTrace.output, { ok: true });
     expect(retitleChat.input.safeParse({ agentId: "" }).success).toBe(false);
     expect(titleTest.output.safeParse({ title: "Title", model: "x", ms: -1 }).success).toBe(false);
   });
@@ -79,7 +80,7 @@ describe("joined client/settings/server surfaces", () => {
     };
     const cleanup = contribute(server as never);
     expect(server.registerSettings).toHaveBeenCalledWith(chatTitleSettings);
-    expect([...handlers.keys()].sort()).toEqual([retitleChat, titleJobStatus, titleOverview, titleProviders, titleModels, titleTest, titleChatAuto, setTitleChatAuto].map((rpc) => rpc.name).sort());
+    expect([...handlers.keys()].sort()).toEqual([chatTitleTrace, retitleChat, titleJobStatus, titleOverview, titleProviders, titleModels, titleTest, titleChatAuto, setTitleChatAuto].map((rpc) => rpc.name).sort());
     expect(server.addHook).toHaveBeenCalledWith("agent.turn.after", expect.any(Function));
     const providers = titleProviders.output.parse(await handlers.get(titleProviders.name)({}, { paseo: source }));
     expect(providers.providers.map((p) => p.id)).toContain("claude");

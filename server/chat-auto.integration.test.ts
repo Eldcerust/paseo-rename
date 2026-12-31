@@ -50,6 +50,7 @@ function world() {
     const handlers = new Map<string, (input: unknown, context: unknown) => Promise<any>>();
     const hooks = new Map<string, (event: unknown, context: unknown) => Promise<void>>();
     const server = {
+      paseo,
       registerSettings: () => ({ read: async () => ({ status: "ready", values }) }),
       handle: (contract: { name: string }, handler: (input: unknown, context: unknown) => Promise<any>) => handlers.set(contract.name, handler),
       addHook: (name: string, handler: (event: unknown, context: unknown) => Promise<void>) => { hooks.set(name, handler); return () => hooks.delete(name); },

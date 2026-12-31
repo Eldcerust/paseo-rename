@@ -1,4 +1,5 @@
 import type { TargetOutcome } from "../shared/types";
+import { failureText } from "../shared/failure";
 import type { Paseo } from "./llm";
 
 /** The part of the daemon connection that applying a chat title uses. */
@@ -25,7 +26,7 @@ export interface ApplyChatInput {
   signal?: AbortSignal;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) => failureText(error, "The chat title write did not report a reason.");
 const skipped = (detail: string): TargetOutcome => ({ status: "skipped", detail });
 
 /**

@@ -5,6 +5,8 @@ import type { RetitleResult } from "../shared/types";
 import { commandStore, describeResult, registerCommands } from "./commands";
 
 const result: RetitleResult = { agentId: "current", status: "renamed", title: "Fix workspace archiving", chat: { status: "renamed" }, workspace: { status: "renamed" }, at: new Date(0).toISOString() };
+/** The value a handler was rejected with, so a test can assert what a caller's toast would print. */
+const rejection = async (call: () => void | Promise<void>): Promise<unknown> => { try { await call(); } catch (error) { return error; } return new Error("expected the call to reject"); };
 function harness() {
   const slash: PluginClientSlashCommandContribution[] = [];
   const items: PluginCommandCenterItemContribution[] = [];
@@ -106,6 +108,17 @@ describe("chat-title client commands", () => {
     const h = harness(); h.cleanup(); h.cleanup();
     h.removers.forEach((remove) => expect(remove).toHaveBeenCalledTimes(1));
     await expect(h.submit()).rejects.toThrow("no longer active"); expect(h.rpc).not.toHaveBeenCalled();
+  });
+  it("rejects with a sentence, so a caller toast can never print a bare value", async () => {
+    const h = harness(); h.rpc.mockImplementationOnce(async () => { throw undefined; });
+    const failure = await rejection(h.submit);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain("may still finish on the host");
+    expect((failure as Error).message).not.toMatch(/\bundefined\b/);
+  });
+  it("keeps a message the host did send, unchanged", async () => {
+    const h = harness(); h.rpc.mockImplementationOnce(async () => { throw new Error("Request failed: access denied"); });
+    expect((await rejection(h.submit) as Error).message).toContain("Request failed: access denied");
   });
   it("isolates status by host and releases observers on cleanup", async () => {
     const first = harness(); const other = harness(); const listener = vi.fn();

@@ -95,3 +95,48 @@ describe("owned job observation", () => {
     await expect(actions.rename("b")).rejects.toThrow("no longer active");
   });
 });
+
+/** The AbortSignal shape the app runs: `aborted` and the two listener methods, nothing else. */
+function appSignal() {
+  const listeners = new Set<() => void>();
+  return {
+    aborted: false,
+    addEventListener: (_type: string, listener: () => void) => { listeners.add(listener); },
+    removeEventListener: (_type: string, listener: () => void) => { listeners.delete(listener); },
+    dispatch() { (this as { aborted: boolean }).aborted = true; for (const listener of [...listeners]) listener(); },
+  };
+}
+
+/** Install the AbortController the app provides, whose signal has no `throwIfAborted` and no `reason`. */
+function installAppAbortController(): () => void {
+  const real = globalThis.AbortController;
+  class AppController {
+    readonly signal = appSignal();
+    abort() { this.signal.dispatch(); }
+  }
+  (globalThis as unknown as { AbortController: unknown }).AbortController = AppController;
+  return () => { (globalThis as unknown as { AbortController: unknown }).AbortController = real; };
+}
+
+describe("the AbortController the app provides", () => {
+  it("runs a job when its signal has no throwIfAborted and no reason, as the app's has not", async () => {
+    const restore = installAppAbortController();
+    try {
+      const probe = new AbortController().signal;
+      expect((probe as unknown as { throwIfAborted?: unknown }).throwIfAborted).toBeUndefined();
+      expect("reason" in probe).toBe(false);
+      await expect(observeJob<"sample">(async () => sample, async () => response(terminal), { signal: probe, kind: "sample" })).resolves.toMatchObject({ state: "succeeded" });
+    } finally { restore(); }
+  });
+  it("rejects with a sentence, not a TypeError, when that signal is already aborted", async () => {
+    const restore = installAppAbortController();
+    try {
+      const controller = new AbortController();
+      controller.abort();
+      const failure = await observeJob<"sample">(async () => sample, async () => response(terminal), { signal: controller.signal, kind: "sample" }).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+      expect((failure as Error).message).toContain("Stopped waiting for the title job");
+      expect((failure as Error).message).not.toMatch(/is not a function/);
+    } finally { restore(); }
+  });
+});
